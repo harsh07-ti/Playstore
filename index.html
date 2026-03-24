@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <title>App Store | User Panel</title>
+  <!-- Google Fonts + Font Awesome -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Roboto', sans-serif;
+      background: #f5f5f5;
+      color: #1e1e1e;
+      padding-bottom: 80px;
+    }
+
+    /* Material You theme */
+    :root {
+      --primary: #6750A4;
+      --on-primary: #FFFFFF;
+      --surface: #FFFFFF;
+      --surface-variant: #E7E0EC;
+      --outline: #79747E;
+      --error: #BA1A1A;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24);
+      --shadow-md: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    /* ripple effect */
+    .ripple {
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .ripple:after {
+      content: "";
+      display: block;
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      background-image: radial-gradient(circle, rgba(0,0,0,0.1) 10%, transparent 10%);
+      background-repeat: no-repeat;
+      background-position: 50%;
+      transform: scale(10);
+      opacity: 0;
+      transition: transform 0.4s, opacity 0.6s;
+    }
+    .ripple:active:after {
+      transform: scale(0);
+      opacity: 0.3;
+      transition: 0s;
+    }
+
+    /* cards */
+    .card {
+      background: var(--surface);
+      border-radius: 28px;
+      padding: 16px;
+      margin: 12px 16px;
+      box-shadow: var(--shadow-sm);
+      transition: all 0.2s;
+    }
+
+    /* bottom navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 0 20px;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+      border-radius: 28px 28px 0 0;
+      z-index: 100;
+    }
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: 12px;
+      color: #49454F;
+      transition: 0.2s;
+      cursor: pointer;
+    }
+    .nav-item i {
+      font-size: 24px;
+      margin-bottom: 4px;
+    }
+    .nav-item.active {
+      color: var(--primary);
+      font-weight: 500;
+    }
+
+    /* banner slider */
+    .banner-slider {
+      position: relative;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      display: flex;
+      gap: 12px;
+      padding: 0 16px;
+      scrollbar-width: none;
+    }
+    .banner-slider::-webkit-scrollbar { display: none; }
+    .banner-item {
+      flex: 0 0 85%;
+      scroll-snap-align: start;
+      background: #e0e0e0;
+      border-radius: 28px;
+      height: 150px;
+      background-size: cover;
+      background-position: center;
+      position: relative;
+    }
+    /* category horizontal */
+    .categories-scroll {
+      display: flex;
+      overflow-x: auto;
+      gap: 12px;
+      padding: 0 16px;
+      margin: 8px 0;
+    }
+    .category-chip {
+      background: var(--surface-variant);
+      padding: 8px 20px;
+      border-radius: 32px;
+      white-space: nowrap;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .category-chip.active {
+      background: var(--primary);
+      color: white;
+    }
+    /* app card */
+    .app-card {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 16px;
+      cursor: pointer;
+    }
+    .app-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      object-fit: cover;
+    }
+    .app-info {
+      flex: 1;
+    }
+    /* search bar */
+    .search-bar {
+      margin: 12px 16px;
+      background: var(--surface);
+      border-radius: 32px;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .search-bar input {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 16px;
+    }
+    /* rating stars */
+    .stars {
+      color: #ffb74d;
+      cursor: pointer;
+    }
+    .star-rating i {
+      font-size: 24px;
+    }
+    .hidden {
+      display: none;
+    }
+    .skeleton {
+      background: linear-gradient(90deg, #e0e0e0 25%, #f0f0f0 50%, #e0e0e0 75%);
+      background-size: 200% 100%;
+      animation: loading 1.2s infinite;
+      border-radius: 16px;
+      margin: 8px 16px;
+      height: 80px;
+    }
+    @keyframes loading {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    .toast {
+      position: fixed;
+      bottom: 100px;
+      left: 16px;
+      right: 16px;
+      background: #333;
+      color: white;
+      padding: 12px;
+      border-radius: 28px;
+      text-align: center;
+      z-index: 200;
+    }
+    .full-page {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: white;
+      z-index: 200;
+      overflow-y: auto;
+      padding: 20px;
+    }
+    .screenshot-thumb {
+      width: 100px;
+      height: 180px;
+      object-fit: cover;
+      border-radius: 16px;
+      margin-right: 8px;
+    }
+    .back-btn {
+      font-size: 24px;
+      margin-bottom: 16px;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+<div id="userApp">
+  <!-- Main App - Always visible (no login screen) -->
+  <div id="mainApp">
+    <!-- Bottom Navigation -->
+    <div class="bottom-nav">
+      <div class="nav-item active" data-nav="home"><i class="fas fa-home"></i><span>Home</span></div>
+      <div class="nav-item" data-nav="search"><i class="fas fa-search"></i><span>Search</span></div>
+      <div class="nav-item" data-nav="favorites"><i class="fas fa-heart"></i><span>Favorites</span></div>
+      <div class="nav-item" data-nav="profile"><i class="fas fa-user"></i><span>Profile</span></div>
+    </div>
+
+    <!-- Home Screen -->
+    <div id="homeScreen" class="screen">
+      <div class="banner-slider" id="bannerSlider"></div>
+      <div class="categories-scroll" id="homeCategories"></div>
+      <div style="padding: 0 16px;"><h3>Trending 🔥</h3></div>
+      <div id="trendingApps"></div>
+      <div style="padding: 0 16px;"><h3>New Releases 🚀</h3></div>
+      <div id="newApps"></div>
+    </div>
+
+    <!-- Search Screen -->
+    <div id="searchScreen" class="screen hidden">
+      <div class="search-bar"><i class="fas fa-search"></i><input type="text" id="searchInput" placeholder="Search apps..."></div>
+      <div class="categories-scroll" id="searchCategoriesFilter"></div>
+      <div style="display:flex; gap:8px; padding:0 16px;"><button id="sortRatingBtn" class="secondary" style="width:auto;">⭐ Sort by Rating</button><button id="sortLatestBtn" class="secondary" style="width:auto;">🕒 Latest</button></div>
+      <div id="searchResults"></div>
+    </div>
+
+    <!-- Favorites Screen -->
+    <div id="favoritesScreen" class="screen hidden">
+      <div id="favoritesList"></div>
+    </div>
+
+    <!-- Profile Screen -->
+    <div id="profileScreen" class="screen hidden">
+      <div class="card"><h3>My Account</h3><p id="profileName"></p><p id="profileEmail"></p><button id="resetGuestBtn" class="secondary">Reset Guest Account</button></div>
+      <div class="card"><h3>Notifications</h3><div id="notificationsList"></div></div>
+    </div>
+  </div>
+
+  <!-- App Detail Modal (full page) -->
+  <div id="detailModal" class="full-page hidden">
+    <i class="fas fa-arrow-left back-btn" id="closeDetailBtn"></i>
+    <div id="detailContent"></div>
+  </div>
+</div>
+
+<script>
+  // Firebase config (replace with your actual project details)
+  const firebaseConfig = {
+  apiKey: "AIzaSyA3IZiMsVk4V_HTnIHQaf0Nuodn-J-0k20",
+  authDomain: "ecom-eda30.firebaseapp.com",
+  databaseURL: "https://ecom-eda30-default-rtdb.firebaseio.com",
+  projectId: "ecom-eda30",
+  storageBucket: "ecom-eda30.firebasestorage.app",
+  messagingSenderId: "389605204564",
+  appId: "1:389605204564:web:ae2dfb05959c89a14643c1",
+  measurementId: "G-FCLHLLCFH3"
+};
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  let currentUser = null;
+  let allApps = [], allCategories = [], allBanners = [], allReviews = [];
+  let userFavorites = [];
+
+  function showToast(msg) {
+    let toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.innerText = msg;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 2500);
+  }
+
+  // Auto-create/load guest user
+  async function initGuestUser() {
+    let guestId = localStorage.getItem('guestUserId');
+    if (guestId) {
+      const snap = await db.ref(`users/${guestId}`).once('value');
+      if (snap.exists()) {
+        currentUser = { id: guestId, ...snap.val() };
+        userFavorites = currentUser.favorites || [];
+        return;
+      }
+    }
+    // Create new guest user
+    const guestName = "Guest_" + Math.floor(Math.random() * 10000);
+    const guestEmail = `guest_${Date.now()}@temp.com`;
+    const newUser = {
+      name: guestName,
+      email: guestEmail,
+      password: "auto",
+      favorites: [],
+      createdAt: Date.now(),
+      isGuest: true
+    };
+    const ref = db.ref('users').push();
+    await ref.set(newUser);
+    guestId = ref.key;
+    localStorage.setItem('guestUserId', guestId);
+    currentUser = { id: guestId, ...newUser };
+    userFavorites = [];
+  }
+
+  // Load all data and render
+  async function loadAllUserData() {
+    const appsSnap = await db.ref('apps').once('value');
+    allApps = [];
+    appsSnap.forEach(a => allApps.push({id: a.key, ...a.val()}));
+    const catsSnap = await db.ref('categories').once('value');
+    allCategories = [];
+    catsSnap.forEach(c => allCategories.push({id: c.key, ...c.val()}));
+    const bannersSnap = await db.ref('banners').once('value');
+    allBanners = [];
+    bannersSnap.forEach(b => allBanners.push({id: b.key, ...b.val()}));
+    const revSnap = await db.ref('reviews').once('value');
+    allReviews = [];
+    revSnap.forEach(r => allReviews.push({id: r.key, ...r.val()}));
+    if(currentUser) {
+      const userSnap = await db.ref(`users/${currentUser.id}`).once('value');
+      if(userSnap.exists()) {
+        currentUser = {id: currentUser.id, ...userSnap.val()};
+        userFavorites = currentUser.favorites || [];
+      }
+    }
+    renderHome();
+  }
+
+  function getCategoryName(catId) {
+    const cat = allCategories.find(c=>c.id===catId);
+    return cat ? cat.name : 'General';
+  }
+
+  function renderHome() {
+    // banners
+    const bannerDiv = document.getElementById('bannerSlider');
+    bannerDiv.innerHTML = '';
+    allBanners.forEach(b => {
+      const div = document.createElement('div');
+      div.className = 'banner-item';
+      div.style.backgroundImage = `url(${b.imageUrl})`;
+      div.style.backgroundSize = 'cover';
+      div.addEventListener('click', () => openAppDetail(b.appId));
+      bannerDiv.appendChild(div);
+    });
+    if(allBanners.length===0) bannerDiv.innerHTML = '<div class="card">No banners</div>';
+    // categories
+    const catContainer = document.getElementById('homeCategories');
+    catContainer.innerHTML = '';
+    allCategories.forEach(cat => {
+      const chip = document.createElement('div');
+      chip.className = 'category-chip';
+      chip.innerText = cat.name;
+      chip.addEventListener('click', () => { showSearchWithCategory(cat.id); });
+      catContainer.appendChild(chip);
+    });
+    // trending (by downloads)
+    let trending = [...allApps].sort((a,b)=>(b.downloads||0)-(a.downloads||0)).slice(0,5);
+    renderAppList(trending, 'trendingApps');
+    let newApps = [...allApps].sort((a,b)=>(b.timestamp||0)-(a.timestamp||0)).slice(0,5);
+    renderAppList(newApps, 'newApps');
+  }
+
+  function renderAppList(apps, containerId) {
+    const container = document.getElementById(containerId);
+    if(!container) return;
+    container.innerHTML = '';
+    if(apps.length===0) { container.innerHTML = '<div class="card">No apps found</div>'; return; }
+    apps.forEach(app => {
+      const div = document.createElement('div');
+      div.className = 'app-card card ripple';
+      div.innerHTML = `
+        <img class="app-icon" src="${app.iconUrl || 'https://via.placeholder.com/56'}" onerror="this.src='https://via.placeholder.com/56'">
+        <div class="app-info"><strong>${app.name}</strong><br><small>${app.developer}</small><br><span class="chip">${getCategoryName(app.categoryId)}</span> ⭐ ${app.avgRating?.toFixed(1)||0}</div>
+        <i class="fas fa-chevron-right" style="align-self:center"></i>
+      `;
+      div.addEventListener('click', (e) => { e.stopPropagation(); openAppDetail(app.id); });
+      container.appendChild(div);
+    });
+  }
+
+  // Search & Filter
+  function showSearchWithCategory(catId) {
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    document.querySelector('[data-nav="search"]').classList.add('active');
+    document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));
+    document.getElementById('searchScreen').classList.remove('hidden');
+    document.getElementById('searchInput').value = '';
+    applySearchFilter(catId);
+  }
+
+  function applySearchFilter(categoryId = null, sortBy = null) {
+    let query = document.getElementById('searchInput').value.toLowerCase();
+    let filtered = allApps.filter(app => app.name.toLowerCase().includes(query));
+    if(categoryId && categoryId !== 'all') filtered = filtered.filter(app => app.categoryId === categoryId);
+    if(sortBy === 'rating') filtered.sort((a,b)=>(b.avgRating||0)-(a.avgRating||0));
+    else if(sortBy === 'latest') filtered.sort((a,b)=>(b.timestamp||0)-(a.timestamp||0));
+    const container = document.getElementById('searchResults');
+    container.innerHTML = '';
+    if(filtered.length===0) { container.innerHTML = '<div class="card">No apps match</div>'; return; }
+    filtered.forEach(app => {
+      const div = document.createElement('div');
+      div.className = 'app-card card ripple';
+      div.innerHTML = `<img class="app-icon" src="${app.iconUrl}" onerror="this.src='https://via.placeholder.com/56'"><div class="app-info"><strong>${app.name}</strong><br>${app.developer}<br>⭐ ${app.avgRating?.toFixed(1)||0}</div>`;
+      div.addEventListener('click',()=>openAppDetail(app.id));
+      container.appendChild(div);
+    });
+  }
+
+  // App detail
+  async function openAppDetail(appId) {
+    const app = allApps.find(a=>a.id===appId);
+    if(!app) return;
+    const modal = document.getElementById('detailModal');
+    const detailDiv = document.getElementById('detailContent');
+    // load reviews for this app
+    const appReviews = allReviews.filter(r=>r.appId===appId).sort((a,b)=>b.timestamp - a.timestamp);
+    const avg = app.avgRating || 0;
+    const userRating = currentUser ? appReviews.find(r=>r.userId===currentUser.id) : null;
+    detailDiv.innerHTML = `
+      <div class="card" style="margin:0;">
+        <img src="${app.iconUrl}" width="80" height="80" style="border-radius:24px;">
+        <h2>${app.name}</h2>
+        <p>${app.developer}</p>
+        <div class="stars" id="ratingStars">${[1,2,3,4,5].map(s=>`<i class="fa-${userRating && userRating.rating>=s ? 'fas' : 'far'} fa-star" data-rating="${s}"></i>`).join('')}</div>
+        <p>⭐ Average: ${avg.toFixed(1)} (${appReviews.length} reviews)</p>
+        <p><strong>Version:</strong> ${app.version} | ${app.size}</p>
+        <p><strong>Category:</strong> ${getCategoryName(app.categoryId)}</p>
+        <p>${app.description}</p>
+        <div class="screenshots" style="display:flex; overflow-x:auto;">${(app.screenshotUrls||[]).map(url=>`<img class="screenshot-thumb" src="${url}">`).join('')}</div>
+        <button id="installBtnApp" class="ripple">${app.downloadLink ? 'Install / Open' : 'No link'}</button>
+        <button id="favoriteBtnApp" class="secondary" style="margin-top:8px;">${userFavorites.includes(app.id) ? '❤️ Remove from Favorites' : '🤍 Add to Favorites'}</button>
+        <hr><h4>Write a Review</h4>
+        <div class="star-rating" id="newRatingStars">${[1,2,3,4,5].map(s=>`<i class="far fa-star" data-rate="${s}"></i>`).join('')}</div>
+        <textarea id="reviewComment" placeholder="Your review..."></textarea>
+        <button id="submitReviewBtn">Submit Review</button>
+        <div id="reviewsList">
+          <h4>Reviews</h4>
+          ${appReviews.map(rev => `<div class="card" style="margin:8px 0"><strong>${rev.userName}</strong> ★ ${rev.rating}<br>${rev.comment}</div>`).join('')}
+        </div>
+      </div>
+    `;
+    modal.classList.remove('hidden');
+    // install button
+    document.getElementById('installBtnApp')?.addEventListener('click', async()=>{
+      if(app.downloadLink) {
+        window.open(app.downloadLink, '_blank');
+        await db.ref(`apps/${app.id}/downloads`).transaction(d=>(d||0)+1);
+        showToast('Download counted');
+      } else showToast('No download link');
+    });
+    // favorite
+    document.getElementById('favoriteBtnApp')?.addEventListener('click', async()=>{
+      let favs = userFavorites;
+      if(favs.includes(app.id)) favs = favs.filter(id=>id!==app.id);
+      else favs.push(app.id);
+      await db.ref(`users/${currentUser.id}/favorites`).set(favs);
+      userFavorites = favs;
+      showToast(favs.includes(app.id) ? 'Added to favorites' : 'Removed');
+      openAppDetail(app.id); // refresh detail
+    });
+    // star rating new review
+    let selectedRating = 0;
+    document.querySelectorAll('#newRatingStars i').forEach(star=>{
+      star.addEventListener('click',()=>{
+        selectedRating = parseInt(star.dataset.rate);
+        document.querySelectorAll('#newRatingStars i').forEach(s=>{
+          if(parseInt(s.dataset.rate) <= selectedRating) s.className = 'fas fa-star';
+          else s.className = 'far fa-star';
+        });
+      });
+    });
+    document.getElementById('submitReviewBtn')?.addEventListener('click', async()=>{
+      if(!selectedRating) { showToast('Select rating'); return; }
+      const comment = document.getElementById('reviewComment').value;
+      if(!comment) { showToast('Write a comment'); return; }
+      const newReview = {
+        appId: app.id,
+        userId: currentUser.id,
+        userName: currentUser.name,
+        rating: selectedRating,
+        comment: comment,
+        timestamp: Date.now()
+      };
+      await db.ref('reviews').push().set(newReview);
+      // recalc average rating
+      const allRevSnap = await db.ref('reviews').orderByChild('appId').equalTo(app.id).once('value');
+      let sum=0, count=0;
+      allRevSnap.forEach(r=>{ sum+=r.val().rating; count++; });
+      const avgRating = count? sum/count : 0;
+      await db.ref(`apps/${app.id}/avgRating`).set(avgRating);
+      await db.ref(`apps/${app.id}/ratingCount`).set(count);
+      showToast('Review submitted');
+      openAppDetail(app.id);
+    });
+  }
+  document.getElementById('closeDetailBtn')?.addEventListener('click',()=>{
+    document.getElementById('detailModal').classList.add('hidden');
+  });
+
+  // Favorites screen
+  function renderFavorites() {
+    const favApps = allApps.filter(app=>userFavorites.includes(app.id));
+    const container = document.getElementById('favoritesList');
+    container.innerHTML = '';
+    if(favApps.length===0) { container.innerHTML = '<div class="card">No favorites yet</div>'; return; }
+    favApps.forEach(app=>{
+      const div = document.createElement('div');
+      div.className = 'app-card card ripple';
+      div.innerHTML = `<img class="app-icon" src="${app.iconUrl}"><div><strong>${app.name}</strong><br>${app.developer}</div>`;
+      div.addEventListener('click',()=>openAppDetail(app.id));
+      container.appendChild(div);
+    });
+  }
+
+  // Notifications: show latest 5 new apps
+  function renderNotifications() {
+    const recentApps = [...allApps].sort((a,b)=>(b.timestamp||0)-(a.timestamp||0)).slice(0,5);
+    const container = document.getElementById('notificationsList');
+    container.innerHTML = '';
+    if(recentApps.length===0) container.innerHTML = '<p>No updates yet</p>';
+    recentApps.forEach(app=>{
+      const div = document.createElement('div');
+      div.innerHTML = `<strong>${app.name}</strong> added to the store!`;
+      div.style.marginBottom='12px';
+      container.appendChild(div);
+    });
+  }
+
+  // Navigation and UI switching
+  function showHomeScreen() { document.getElementById('homeScreen').classList.remove('hidden'); document.getElementById('searchScreen').classList.add('hidden'); document.getElementById('favoritesScreen').classList.add('hidden'); document.getElementById('profileScreen').classList.add('hidden'); renderHome(); }
+  function showSearchScreen() { document.getElementById('homeScreen').classList.add('hidden'); document.getElementById('searchScreen').classList.remove('hidden'); document.getElementById('favoritesScreen').classList.add('hidden'); document.getElementById('profileScreen').classList.add('hidden'); applySearchFilter(); }
+  function showFavoritesScreen() { document.getElementById('homeScreen').classList.add('hidden'); document.getElementById('searchScreen').classList.add('hidden'); document.getElementById('favoritesScreen').classList.remove('hidden'); document.getElementById('profileScreen').classList.add('hidden'); renderFavorites(); }
+  function showProfileScreen() { document.getElementById('homeScreen').classList.add('hidden'); document.getElementById('searchScreen').classList.add('hidden'); document.getElementById('favoritesScreen').classList.add('hidden'); document.getElementById('profileScreen').classList.remove('hidden'); document.getElementById('profileName').innerText = currentUser.name; document.getElementById('profileEmail').innerText = currentUser.email; renderNotifications(); }
+
+  // Event binding
+  document.querySelectorAll('.nav-item').forEach(item=>{
+    item.addEventListener('click',()=>{
+      document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+      item.classList.add('active');
+      const nav = item.dataset.nav;
+      if(nav==='home') showHomeScreen();
+      if(nav==='search') showSearchScreen();
+      if(nav==='favorites') showFavoritesScreen();
+      if(nav==='profile') showProfileScreen();
+    });
+  });
+
+  document.getElementById('searchInput')?.addEventListener('input',()=>applySearchFilter());
+  document.getElementById('sortRatingBtn')?.addEventListener('click',()=>applySearchFilter(null,'rating'));
+  document.getElementById('sortLatestBtn')?.addEventListener('click',()=>applySearchFilter(null,'latest'));
+  document.getElementById('resetGuestBtn')?.addEventListener('click', async () => {
+    if (confirm('Reset guest account? Your favorites and reviews will be lost, but you can continue as a new guest.')) {
+      localStorage.removeItem('guestUserId');
+      location.reload();
+    }
+  });
+
+  // Initialize: guest user and load data
+  (async function() {
+    await initGuestUser();
+    await loadAllUserData();
+    showHomeScreen();
+  })();
+</script>
+</body>
+</html>
